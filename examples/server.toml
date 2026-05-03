@@ -1,0 +1,16 @@
+# Example bae64-server config. Copy to ./server.toml or pass with --config.
+
+# Hostname tsnet will register on the tailnet. The server will be reachable at
+# https://<hostname>.<tailnet_name>.ts.net/.
+hostname     = "bae64-server"
+
+# Your tailnet's MagicDNS suffix, without the trailing ".ts.net".
+tailnet_name = "chazu.github.ts.net"
+
+# debug | info | warn | error
+log_level    = "info"
+
+# Where the server keeps its biscuit keypair, tsnet state, and device
+# registry snapshots. Empty = $XDG_CONFIG_HOME/bae64-server (or platform
+# equivalent).
+state_dir    = ""

@@ -1,0 +1,18 @@
+# Example bae64d config. Copy to ./daemon.toml or pass with --config.
+# One file per device; device_id MUST be unique across the fleet.
+
+# Per-device identifier. Becomes the tsnet hostname; the daemon will be
+# reachable at https://<device_id>.<tailnet_name>.ts.net/.
+device_id    = "desktop-1"
+
+# Hostname:port (default port 443) of bae64-server on the tailnet.
+server_addr  = "bae64-server.chazu.github.ts.net"
+
+# Tailnet MagicDNS suffix (with .ts.net, no protocol).
+tailnet_name = "chazu.github.ts.net"
+
+# debug | info | warn | error
+log_level    = "info"
+
+# Empty = $XDG_CONFIG_HOME/bae64 (or platform equivalent).
+state_dir    = ""
