@@ -1,0 +1,22 @@
+[Unit]
+Description=bae64 fleet server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bae64
+Group=bae64
+EnvironmentFile=/etc/bae64-server/env
+ExecStart=/usr/local/bin/bae64-server --config /etc/bae64-server/server.toml
+Restart=on-failure
+RestartSec=3
+StateDirectory=bae64-server
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/bae64-server
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,7 @@
+/dist/
+/bae64
+/bae64d
+/bae64-server
+/bae64-app-shell
+*.exe
+.claude/
