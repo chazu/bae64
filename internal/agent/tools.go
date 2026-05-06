@@ -1,5 +1,7 @@
-// Package agent runs the Anthropic-backed loop that translates user
-// messages into capability dispatches across the fleet.
+// Package agent runs the OpenAI-compatible loop that translates user
+// messages into capability dispatches across the fleet. The provider can
+// be Anthropic, OpenAI, OpenRouter, or any service that speaks the OpenAI
+// chat-completions protocol.
 package agent
 
 import (
@@ -7,26 +9,19 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/anthropics/anthropic-sdk-go"
-	"github.com/anthropics/anthropic-sdk-go/packages/param"
+	openai "github.com/sashabaranov/go-openai"
 
 	"github.com/chazu/bae64/proto"
 )
 
-// Anthropic tool names match `^[a-zA-Z0-9_-]{1,64}$`, so we need a
-// reversible encoding for `.` (common in capability namespaces) and any
-// other character that doesn't fit.
-//
-// Encoding rules (applied to each half independently):
+// OpenAI tool/function names match `^[a-zA-Z0-9_-]{1,64}$`, so we encode
+// `.` and `-` reversibly in each half of the (device, capability) pair.
 //
 //	`.`  → `_D_`
 //	`-`  → `_H_`
 //
-// Underscores pass through untouched; capability names like
-// `bae64.open_url` round-trip cleanly to `bae64_D_open_url` and back.
-//
 // The two halves are joined by `--`, which can't appear in encoded output
-// since `-` itself is encoded as `_H_`.
+// because `-` itself is encoded as `_H_`.
 const toolNameSeparator = "--"
 
 func encodeNameSegment(s string) string {
@@ -41,9 +36,6 @@ func encodeNameSegment(s string) string {
 			b.WriteString("_D_")
 		case r == '-':
 			b.WriteString("_H_")
-		default:
-			// Unrepresentable; drop. Real device IDs and capability names
-			// don't carry weird characters in practice.
 		}
 	}
 	return b.String()
@@ -55,13 +47,10 @@ func decodeNameSegment(s string) string {
 	return s
 }
 
-// ToolNameFor renders the agent-visible tool name for a (device, capability).
 func ToolNameFor(deviceID, capabilityName string) string {
 	return encodeNameSegment(deviceID) + toolNameSeparator + encodeNameSegment(capabilityName)
 }
 
-// ParseToolName splits and decodes an agent tool-call name back into
-// (device, capability). Returns ok=false if the name doesn't conform.
 func ParseToolName(name string) (deviceID, capabilityName string, ok bool) {
 	parts := strings.SplitN(name, toolNameSeparator, 2)
 	if len(parts) != 2 {
@@ -70,30 +59,31 @@ func ParseToolName(name string) (deviceID, capabilityName string, ok bool) {
 	return decodeNameSegment(parts[0]), decodeNameSegment(parts[1]), true
 }
 
-// BuildTools converts the fleet's capability map into Anthropic tool params.
+// BuildTools converts the fleet's capability map into OpenAI tool params.
 // `restrictDevice` (optional) filters to a single device — useful when an
 // app wants the agent to only act on its own machine.
-func BuildTools(fleet []proto.DeviceCapabilities, restrictDevice string) ([]anthropic.ToolUnionParam, error) {
-	tools := make([]anthropic.ToolUnionParam, 0, 32)
+func BuildTools(fleet []proto.DeviceCapabilities, restrictDevice string) ([]openai.Tool, error) {
+	tools := make([]openai.Tool, 0, 32)
 	for _, dev := range fleet {
 		if restrictDevice != "" && dev.DeviceID != restrictDevice {
 			continue
 		}
 		for _, m := range dev.Capabilities {
-			// Skip infra-only capabilities — the agent should never call these.
 			if isInfraCapability(m.Name) {
 				continue
 			}
-			schema, err := schemaFromManifest(m)
+			params, err := paramsFromManifest(m)
 			if err != nil {
 				return nil, fmt.Errorf("schema for %s/%s: %w", dev.DeviceID, m.Name, err)
 			}
-			t := anthropic.ToolParam{
-				Name:        ToolNameFor(dev.DeviceID, m.Name),
-				Description: param.NewOpt(fmt.Sprintf("[device: %s] %s", dev.DeviceID, m.Description)),
-				InputSchema: schema,
-			}
-			tools = append(tools, anthropic.ToolUnionParam{OfTool: &t})
+			tools = append(tools, openai.Tool{
+				Type: openai.ToolTypeFunction,
+				Function: &openai.FunctionDefinition{
+					Name:        ToolNameFor(dev.DeviceID, m.Name),
+					Description: fmt.Sprintf("[device: %s] %s", dev.DeviceID, m.Description),
+					Parameters:  params,
+				},
+			})
 		}
 	}
 	return tools, nil
@@ -107,21 +97,17 @@ func isInfraCapability(name string) bool {
 	return false
 }
 
-// schemaFromManifest converts a manifest's args_schema (JSON Schema) into
-// Anthropic's ToolInputSchemaParam by extracting `properties` and `required`.
-func schemaFromManifest(m proto.CapabilityManifest) (anthropic.ToolInputSchemaParam, error) {
+// paramsFromManifest hands the manifest's args_schema (JSON Schema) to the
+// OpenAI tool's Parameters field. OpenAI accepts the full JSON Schema
+// document; if the manifest is empty we fall back to an empty object schema
+// so providers don't reject the tool definition.
+func paramsFromManifest(m proto.CapabilityManifest) (any, error) {
 	if len(m.ArgsSchema) == 0 {
-		return anthropic.ToolInputSchemaParam{}, nil
+		return map[string]any{"type": "object", "properties": map[string]any{}}, nil
 	}
-	var s struct {
-		Properties any      `json:"properties"`
-		Required   []string `json:"required"`
+	var v any
+	if err := json.Unmarshal(m.ArgsSchema, &v); err != nil {
+		return nil, err
 	}
-	if err := json.Unmarshal(m.ArgsSchema, &s); err != nil {
-		return anthropic.ToolInputSchemaParam{}, err
-	}
-	return anthropic.ToolInputSchemaParam{
-		Properties: s.Properties,
-		Required:   s.Required,
-	}, nil
+	return v, nil
 }

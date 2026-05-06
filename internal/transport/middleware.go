@@ -100,3 +100,12 @@ func (s *statusRecorder) WriteHeader(code int) {
 	s.status = code
 	s.ResponseWriter.WriteHeader(code)
 }
+
+// Flush forwards to the underlying ResponseWriter so SSE handlers (e.g.
+// /chat, /subscribe) can stream chunks. Without this passthrough,
+// http.Flusher type assertions on the wrapped writer fail.
+func (s *statusRecorder) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}

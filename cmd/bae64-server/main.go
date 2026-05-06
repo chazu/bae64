@@ -78,12 +78,14 @@ func main() {
 			return fmt.Sprintf("https://%s.%s/cmd", deviceID, cfg.TailnetName)
 		},
 	}
-	if apiKey := os.Getenv("ANTHROPIC_API_KEY"); apiKey != "" {
-		ag := agent.NewAgent(apiKey, srv.Dispatcher(), srv.FleetView(), logger)
+	if apiKey := os.Getenv("BAE64_AGENT_API_KEY"); apiKey != "" {
+		baseURL := os.Getenv("BAE64_AGENT_BASE_URL")
+		model := os.Getenv("BAE64_AGENT_MODEL")
+		ag := agent.NewAgent(apiKey, baseURL, model, srv.Dispatcher(), srv.FleetView(), logger)
 		srv.Chat = &server.ChatHandler{Agent: ag}
-		logger.Info("agent enabled")
+		logger.Info("agent enabled", "base_url", baseURL, "model", ag.Model)
 	} else {
-		logger.Warn("ANTHROPIC_API_KEY not set; /chat disabled")
+		logger.Warn("BAE64_AGENT_API_KEY not set; /chat disabled")
 	}
 
 	mw := transport.Middleware(logger, node.LC)

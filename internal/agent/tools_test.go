@@ -14,7 +14,7 @@ func TestToolNameRoundtrip(t *testing.T) {
 		{"desktop-1", "bae64.open_url"},
 		{"laptop_2", "spotify.play_track"},
 		{"my-mini", "shell.run"},
-		{"a.b-c_d", "x.y_z"}, // every special char in one go
+		{"a.b-c_d", "x.y_z"},
 	}
 	for _, c := range cases {
 		name := ToolNameFor(c.device, c.cap)
@@ -49,8 +49,8 @@ func TestBuildTools_FiltersInfraCapabilities(t *testing.T) {
 	if len(tools) != 1 {
 		t.Fatalf("expected 1 tool after filtering, got %d", len(tools))
 	}
-	if got := *tools[0].OfTool; got.Name != "desktop_H_1--bae64_D_open_url" {
-		t.Fatalf("unexpected tool name: %s", got.Name)
+	if got := tools[0].Function.Name; got != "desktop_H_1--bae64_D_open_url" {
+		t.Fatalf("unexpected tool name: %s", got)
 	}
 }
 
@@ -73,11 +73,16 @@ func TestBuildTools_SchemaPropertiesPreserved(t *testing.T) {
 	if len(tools) != 1 {
 		t.Fatalf("expected 1 tool, got %d", len(tools))
 	}
-	props := tools[0].OfTool.InputSchema.Properties
-	if props == nil {
-		t.Fatal("properties not preserved on tool input schema")
+	params, ok := tools[0].Function.Parameters.(map[string]any)
+	if !ok {
+		t.Fatalf("parameters type: got %T, want map[string]any", tools[0].Function.Parameters)
 	}
-	if got := tools[0].OfTool.InputSchema.Required; len(got) != 1 || got[0] != "url" {
-		t.Fatalf("required not preserved: %v", got)
+	props, ok := params["properties"].(map[string]any)
+	if !ok || props["url"] == nil {
+		t.Fatalf("properties not preserved: %v", params["properties"])
+	}
+	required, ok := params["required"].([]any)
+	if !ok || len(required) != 1 || required[0] != "url" {
+		t.Fatalf("required not preserved: %v", params["required"])
 	}
 }

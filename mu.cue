@@ -118,11 +118,18 @@ targets: [
 			host: _renge.host
 			user: _renge.user
 			port: _renge.port
+			// BASE_URL and MODEL are non-secret; embed them in the script.
+			// Only the api keys travel via sealed_inputs.
 			command: ["bash", "-c", """
 				set -euo pipefail
 				umask 077
 				tmp=$(mktemp)
-				printf 'TS_AUTHKEY=%s\\n' "$TS_AUTHKEY" > "$tmp"
+				{
+				  printf 'TS_AUTHKEY=%s\\n'           "$TS_AUTHKEY"
+				  printf 'BAE64_AGENT_API_KEY=%s\\n'  "$BAE64_AGENT_API_KEY"
+				  printf 'BAE64_AGENT_BASE_URL=%s\\n' 'https://openrouter.ai/api/v1'
+				  printf 'BAE64_AGENT_MODEL=%s\\n'    'moonshotai/kimi-k2.6'
+				} > "$tmp"
 				install -m 0600 -o bae64 -g bae64 "$tmp" /etc/bae64-server/env
 				rm -f "$tmp"
 				"""]
@@ -130,8 +137,9 @@ targets: [
 			impure: true
 		}
 		sealed_inputs: {
-			SSH_PASS:    _renge.sshPass
-			TS_AUTHKEY:  "pass:bae64/renge/ts-authkey"
+			SSH_PASS:            _renge.sshPass
+			TS_AUTHKEY:          "pass:bae64/renge/ts-authkey"
+			BAE64_AGENT_API_KEY: "pass:bae64/openrouter/api-key"
 		}
 	},
 	{

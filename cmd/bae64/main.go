@@ -203,8 +203,7 @@ func streamSSE(r io.Reader) {
 		case strings.HasPrefix(line, "event: "):
 			event = strings.TrimSpace(strings.TrimPrefix(line, "event: "))
 		case strings.HasPrefix(line, "data: "):
-			data.WriteString(strings.TrimPrefix(line, "data: "))
-			data.WriteString(strings.TrimRight(line[6:], "\r\n"))
+			data.WriteString(strings.TrimRight(strings.TrimPrefix(line, "data: "), "\r\n"))
 		case strings.HasPrefix(line, ": "):
 			// keepalive
 		}
