@@ -1,0 +1,5 @@
+device_id    = "bae64-nikaido"
+server_addr  = "bae64-renge.tail7fd374.ts.net"
+tailnet_name = "tail7fd374.ts.net"
+log_level    = "info"
+state_dir    = ""

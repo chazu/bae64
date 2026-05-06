@@ -1,4 +1,4 @@
 hostname     = "bae64-renge"
-tailnet_name = "chazu.github.ts.net"
+tailnet_name = "tail7fd374.ts.net"
 log_level    = "info"
 state_dir    = "/var/lib/bae64-server"
