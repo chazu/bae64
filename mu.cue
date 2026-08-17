@@ -115,6 +115,37 @@ targets: [
 		}
 	},
 
+	// ─── install CLI locally (macOS, codesigned) ────────────────────────
+	{
+		target:    "//install/cli"
+		toolchain: "shell"
+		sources: []
+		deps: ["//cmd/bae64/darwin-arm64"]
+		config: {
+			command: ["bash", "-c", """
+				set -euo pipefail
+				bin="dist/bae64-darwin-arm64"
+				dst="$(go env GOPATH)/bin/bae64"
+				ent=$(mktemp /tmp/bae64-ent.XXXXXX.plist)
+				trap 'rm -f "$ent"' EXIT
+				cat > "$ent" <<'PLIST'
+				<?xml version="1.0" encoding="UTF-8"?>
+				<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+				<plist version="1.0">
+				<dict>
+				    <key>com.apple.security.network.client</key><true/>
+				    <key>com.apple.security.network.server</key><true/>
+				</dict>
+				</plist>
+				PLIST
+				codesign --force --sign - --entitlements "$ent" "$bin"
+				install -m 0755 "$bin" "$dst"
+				echo "installed $dst (ad-hoc signed)"
+				"""]
+			impure: true
+		}
+	},
+
 	// ─── per linux server host ───────────────────────────────────────────
 	for h in _linuxServerHosts {
 		target:    "//deploy/\(h.name)/user"
