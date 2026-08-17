@@ -54,4 +54,4 @@ Single repo, two binaries, shared internal packages. Resist splitting into multi
 
 ## Consciously deferred
 
-cr-sqlite, NATS, Iroh, gossip protocols, anything resembling moor, multi-tenancy, browser/mobile clients, push notifications. All of these have legitimate use cases later; none of them belong in the MVP. The HTTP-over-tsnet version will tell you which ones you actually need within a month of running it.
+cr-sqlite, NATS, gossip protocols, anything resembling moor, multi-browser/mobile clients, push notifications. All of these have legitimate use cases later; none of them belong in the MVP. The HTTP-over-tsnet version will tell you which ones you actually need within a month of running it.
